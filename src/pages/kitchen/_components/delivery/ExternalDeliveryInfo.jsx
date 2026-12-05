@@ -5,13 +5,42 @@ import {
   externalStatusChip,
   getPickupCode,
   isExternalDelivery,
+  isInternalReadyDelivery,
 } from "./externalDelivery";
 
 /**
  * SmartEatX delivery panel for kitchen order cards and the order drawer:
- * badge, pickup code, rider name and a status chip. Renders nothing for other orders.
+ * badge, pickup code, rider name and a status chip. A ready delivery order going out
+ * with our riders gets a small strip to switch it to SmartEatX instead.
  */
 const ExternalDeliveryInfo = ({ order, onChangeRider, large = false }) => {
+  if (isInternalReadyDelivery(order)) {
+    if (!onChangeRider) return null;
+    return (
+      <div
+        className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white p-3"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div>
+          <p className={`text-[#2A3A25] opacity-70 ${large ? "text-xs" : "text-[10px]"}`}>
+            Delivery
+          </p>
+          <p className={`font-bold text-[#1F5226] ${large ? "text-base" : "text-xs"}`}>Our rider</p>
+        </div>
+        <Button
+          size="small"
+          className="rounded-lg border border-[#157F3B] !text-[11px] font-semibold !text-[#157F3B]"
+          onClick={(e) => {
+            e.stopPropagation();
+            onChangeRider(order);
+          }}
+        >
+          Use SmartEatX instead
+        </Button>
+      </div>
+    );
+  }
+
   if (!isExternalDelivery(order)) return null;
 
   const delivery = order.external_delivery ?? {};
@@ -70,7 +99,7 @@ const ExternalDeliveryInfo = ({ order, onChangeRider, large = false }) => {
             onChangeRider(order);
           }}
         >
-          Change rider
+          Use our rider instead
         </Button>
       )}
     </div>
