@@ -5,9 +5,9 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { DeliveryTruck01Icon, Motorbike01Icon } from "@hugeicons/core-free-icons";
 
 import { useUpdateOrderStatusMutation } from "../../../../redux/slices/kitchen/kitchenDashboardApiSlice";
-import { getPickupCode } from "./externalDelivery";
+import { getPickupCode, isExternalDelivery } from "./externalDelivery";
 
-const ProviderOption = ({ selected, onSelect, icon, title, subtitle, disabled }) => (
+const ProviderOption = ({ selected, onSelect, icon, title, subtitle, disabled, current }) => (
   <button
     type="button"
     disabled={disabled}
@@ -26,7 +26,14 @@ const ProviderOption = ({ selected, onSelect, icon, title, subtitle, disabled })
       <HugeiconsIcon icon={icon} size={26} />
     </div>
     <div className="min-w-0 flex-1">
-      <p className="text-base font-bold text-[#2A3A25]">{title}</p>
+      <p className="flex items-center gap-2 text-base font-bold text-[#2A3A25]">
+        {title}
+        {current && (
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500">
+            Current
+          </span>
+        )}
+      </p>
       <p className="text-xs text-gray-500">{subtitle}</p>
     </div>
     <span
@@ -50,19 +57,29 @@ const showPickupCodeToast = (pickupCode) =>
 /**
  * "Who's delivering order #…?" pop-up shown when a delivery order is marked ready.
  * Sends PATCH update-order-status with status "ready" and the chosen delivery_provider.
+ * Opened again for an order that's already ready, it switches the rider (either way),
+ * with the other option picked by default.
  */
 const DeliveryProviderModal = ({ order, onClose }) => {
   const [updateOrderStatus, { isLoading }] = useUpdateOrderStatusMutation();
   const [provider, setProvider] = useState("external");
   const [error, setError] = useState(null);
 
-  // Reset each time the pop-up opens for an order.
+  const isSwitching = String(order?.status ?? "").toLowerCase() === "ready";
+  const currentProvider = isSwitching
+    ? isExternalDelivery(order)
+      ? "external"
+      : "internal"
+    : null;
+
+  // Reset each time the pop-up opens for an order. SmartEatX is the default for a new
+  // ready order; when switching, the other rider is picked.
   useEffect(() => {
     if (order) {
-      setProvider("external");
+      setProvider(currentProvider === "external" ? "internal" : "external");
       setError(null);
     }
-  }, [order?.id]);
+  }, [order?.id, currentProvider]);
 
   const deliveryFee = Number(order?.delivery_fee ?? 0);
 
@@ -78,6 +95,8 @@ const DeliveryProviderModal = ({ order, onClose }) => {
 
       if (chosen === "external") {
         showPickupCodeToast(getPickupCode(res?.data));
+      } else if (isSwitching) {
+        toast.success("Switched to our rider ✅ Our riders will take it.");
       } else {
         toast.success("Order marked as Ready ✅ Our riders will take it.");
       }
@@ -106,7 +125,8 @@ const DeliveryProviderModal = ({ order, onClose }) => {
       destroyOnHidden
       title={
         <span className="text-lg font-bold text-[#2A3A25]">
-          Who&apos;s delivering order #{order?.order_number ?? order?.id}?
+          {isSwitching ? "Change the rider for" : "Who’s delivering"} order #
+          {order?.order_number ?? order?.id}?
         </span>
       }
     >
@@ -116,6 +136,7 @@ const DeliveryProviderModal = ({ order, onClose }) => {
           onSelect={() => setProvider("external")}
           disabled={isLoading}
           icon={DeliveryTruck01Icon}
+          current={currentProvider === "external"}
           title="SmartEatX rider"
           subtitle={`We book a SmartEatX rider. The customer paid £${deliveryFee.toFixed(2)} for delivery.`}
         />
@@ -124,6 +145,7 @@ const DeliveryProviderModal = ({ order, onClose }) => {
           onSelect={() => setProvider("internal")}
           disabled={isLoading}
           icon={Motorbike01Icon}
+          current={currentProvider === "internal"}
           title="Our rider"
           subtitle="Lara's riders get the order, as usual."
         />
@@ -161,11 +183,11 @@ const DeliveryProviderModal = ({ order, onClose }) => {
               size="large"
               block
               loading={isLoading}
-              disabled={isLoading}
+              disabled={isLoading || provider === currentProvider}
               onClick={() => send(provider)}
               className="rounded-lg !border-none !bg-[#1F5226] font-semibold !text-white hover:!bg-[#0d5729]"
             >
-              Mark as ready
+              {isSwitching ? "Switch rider" : "Mark as ready"}
             </Button>
           )}
         </div>

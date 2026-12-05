@@ -18,10 +18,22 @@ export const isExternalDelivery = (order) =>
 // Once SmartEatX's rider has collected the order it can no longer be called off.
 const COLLECTED_STATUSES = ["picked_up", "in_transit", "at_dropoff", "delivered"];
 
-export const canChangeRider = (order) =>
-  String(order?.status ?? "").toLowerCase() === "ready" &&
-  isExternalDelivery(order) &&
-  !COLLECTED_STATUSES.includes(order.external_delivery?.status);
+const isReady = (order) => String(order?.status ?? "").toLowerCase() === "ready";
+
+// A ready delivery order can switch riders either way (SmartEatX <-> ours) until it's
+// collected. Not time-limited: a SmartEatX booking that was cancelled or timed out
+// (e.g. no rider found) can still be moved to our rider, and back again.
+export const canChangeRider = (order) => {
+  if (!isReady(order) || !isDeliveryOrder(order)) return false;
+  if (isExternalDelivery(order)) {
+    return !COLLECTED_STATUSES.includes(order.external_delivery?.status);
+  }
+  return true;
+};
+
+// Ready delivery order going out with Lara's own riders (no live SmartEatX booking).
+export const isInternalReadyDelivery = (order) =>
+  isReady(order) && isDeliveryOrder(order) && !isExternalDelivery(order);
 
 const capitalise = (value) =>
   String(value ?? "")
